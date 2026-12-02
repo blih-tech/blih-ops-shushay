@@ -28,6 +28,7 @@ COPY packages/validation/package.json ./packages/validation/
 
 COPY --from=deps /repo/node_modules ./node_modules
 COPY --from=deps /repo/apps/web/node_modules ./apps/web/node_modules
+COPY --from=deps /repo/packages/validation/node_modules ./packages/validation/node_modules
 
 COPY apps/web ./apps/web
 COPY packages ./packages
