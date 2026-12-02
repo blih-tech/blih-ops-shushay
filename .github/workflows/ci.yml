@@ -25,6 +25,9 @@ jobs:
           node-version: 22
           cache: "pnpm"
 
+      - name: Reject obfuscated startup payloads
+        run: node scripts/check-obfuscated-payloads.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
