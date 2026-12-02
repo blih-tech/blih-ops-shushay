@@ -37,7 +37,8 @@ COPY apps/api ./apps/api
 COPY packages ./packages
 
 # Generate Prisma client
-RUN pnpm --filter @blih/api exec prisma generate
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    pnpm --filter @blih/api exec prisma generate
 
 # Compile TypeScript
 RUN pnpm --filter @blih/api build
