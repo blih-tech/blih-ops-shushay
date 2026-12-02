@@ -16,8 +16,7 @@ services:
       REDIS_URL: redis://redis:6380
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    external_links:
-      - "blihops-postgres:postgres"
+      - "postgres:${POSTGRES_HOST_IP}"
     ports:
       - "127.0.0.1:${API_HOST_PORT:-4401}:4000"
     volumes:
