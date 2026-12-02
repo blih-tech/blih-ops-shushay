@@ -44,24 +44,16 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \
 RUN pnpm --filter @blih/api build
 
 # ── Stage 3: Production Image ──────────────────────────────────────────────────
-FROM node:22-alpine AS runner
-WORKDIR /app
+# Keep the pnpm workspace layout produced by the builder. Prisma's generated
+# client lives inside pnpm's content-addressed store and must retain those links.
+FROM builder AS runner
+WORKDIR /repo/apps/api
 
 # Security: run as non-root
 RUN addgroup --system --gid 1001 blih \
- && adduser --system --uid 1001 blih
-
-# Copy prod node_modules from deps stage
-COPY --from=deps /repo/node_modules ./node_modules
-COPY --from=deps /repo/apps/api/node_modules ./apps/api/node_modules
-
-# Copy compiled output from builder
-COPY --from=builder /repo/apps/api/dist ./dist
-COPY --from=builder /repo/apps/api/prisma ./prisma
-
-# Copy generated Prisma client (within dist or node_modules)
-COPY --from=builder /repo/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /repo/node_modules/@prisma ./node_modules/@prisma
+ && adduser --system --uid 1001 blih \
+ && mkdir -p uploads \
+ && chown -R blih:blih uploads
 
 USER blih
 
@@ -73,5 +65,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:4000/api/v1/health || exit 1
 
 # Run migrations then start the server
-CMD ["sh", "-c", "node node_modules/.bin/prisma migrate deploy --schema=./prisma/schema.prisma && node dist/server.js"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/server.js"]
 
