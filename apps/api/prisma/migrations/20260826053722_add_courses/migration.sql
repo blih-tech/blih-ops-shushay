@@ -1,5 +1,10 @@
 -- CreateEnum
-CREATE TYPE "CourseStatus" AS ENUM ('DRAFT', 'PUBLISHED');
+DO $$
+BEGIN
+    CREATE TYPE "CourseStatus" AS ENUM ('DRAFT', 'PUBLISHED');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- CreateTable
 CREATE TABLE "courses" (
