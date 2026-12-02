@@ -16,6 +16,8 @@ services:
       REDIS_URL: redis://redis:6380
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    external_links:
+      - "blihops-postgres:postgres"
     ports:
       - "127.0.0.1:${API_HOST_PORT:-4401}:4000"
     volumes:
@@ -23,6 +25,7 @@ services:
     networks:
       - internal
       - blihops
+      - database_bridge
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/v1/health >/dev/null || exit 1"]
       interval: 15s
@@ -67,3 +70,6 @@ networks:
   blihops:
     external: true
     name: blihops_default
+  database_bridge:
+    external: true
+    name: bridge
