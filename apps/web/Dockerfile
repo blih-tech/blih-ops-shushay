@@ -33,6 +33,10 @@ COPY apps/web ./apps/web
 COPY packages ./packages
 
 # Build Next.js app with standalone output for minimal image size
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_APP_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @blih/web build
 
