@@ -324,6 +324,8 @@ model PaymentTransaction {
 enum SubscriptionPlan {
   MONTHLY
   YEARLY
+
+  @@map("CompanySubscriptionPlan")
 }
 
 enum SubscriptionStatus {
