@@ -4,15 +4,32 @@
 --            unique constraints on users.verificationToken / resetToken.
 
 -- CreateEnum
-CREATE TYPE "SubscriptionPlan" AS ENUM ('MONTHLY', 'YEARLY');
+DO $$
+BEGIN
+    CREATE TYPE "SubscriptionPlan" AS ENUM ('MONTHLY', 'YEARLY');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- CreateEnum
-CREATE TYPE "SubscriptionStatus" AS ENUM ('ACTIVE', 'EXPIRED');
+DO $$
+BEGIN
+    CREATE TYPE "SubscriptionStatus" AS ENUM ('ACTIVE', 'EXPIRED');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AlterEnum: rename SKILLS_ACCESS -> COURSE_ACCESS
 BEGIN;
 CREATE TYPE "PaymentType_new" AS ENUM ('COURSE_ACCESS', 'COMPANY_SUBSCRIPTION');
-ALTER TABLE "payment_transactions" ALTER COLUMN "paymentType" TYPE "PaymentType_new" USING ("paymentType"::text::"PaymentType_new");
+ALTER TABLE "payment_transactions"
+    ALTER COLUMN "paymentType" TYPE "PaymentType_new"
+    USING (
+        CASE
+            WHEN "paymentType"::text = 'SKILLS_ACCESS' THEN 'COURSE_ACCESS'
+            ELSE "paymentType"::text
+        END
+    )::"PaymentType_new";
 ALTER TYPE "PaymentType" RENAME TO "PaymentType_old";
 ALTER TYPE "PaymentType_new" RENAME TO "PaymentType";
 DROP TYPE "public"."PaymentType_old";
