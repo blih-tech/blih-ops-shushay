@@ -77,6 +77,7 @@ Edit `apps/api/.env` and configure your database connection string and secret ke
 ```env
 DATABASE_URL="postgresql://postgres:password@localhost:5432/blih_dev?schema=public"
 JWT_SECRET="your-development-jwt-secret-key"
+COOKIE_DOMAIN=".example.com"
 PORT=4000
 CORS_ORIGINS="http://localhost:3000"
 ```
@@ -126,6 +127,25 @@ Run these commands from the workspace root:
 | `pnpm prisma:migrate` | Runs Prisma database migrations (`prisma db push`) |
 | `pnpm prisma:generate` | Regenerates Prisma TypeScript client |
 | `pnpm seed` | Seeds database with initial system & course data |
+
+---
+
+## VPS backups and image retention
+
+The production maintenance scripts are deliberately scoped to `/opt/blih-platform`
+and the `blih-platform-api` / `blih-platform-web` images. They do not run a broad
+`docker system prune` and therefore do not touch unrelated VPS projects.
+
+```bash
+cd /opt/blih-platform
+sudo APP_DIR=/opt/blih-platform bash scripts/install-vps-maintenance.sh
+```
+
+This installs a daily 02:15 UTC database/uploads backup and a Sunday 03:15 UTC
+image cleanup. Backups are checksum-verified, mode `0600`, and retained for 14
+days by default. Override `BACKUP_DIR` to place them on a separately mounted disk.
+Before relying on the schedule, run `scripts/backup-vps.sh` once and perform a
+test restore with `pg_restore` in a non-production database.
 
 ---
 

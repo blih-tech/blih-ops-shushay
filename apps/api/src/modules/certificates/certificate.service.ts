@@ -23,6 +23,7 @@ export async function checkAndGenerateCertificate(
     where: {
       userId,
       lessonId: { in: lessonIds },
+      completed: true,
     },
   });
 
@@ -127,6 +128,17 @@ export async function getCertificateById(
   // Authorization check: owner, ADMIN, or active COMPANY
   if (requestUser.role === "TALENT" && cert.userId !== requestUser.id) {
     throw new AppError(403, "Access denied. You do not own this certificate.");
+  }
+
+  if (requestUser.role === "COMPANY") {
+    const company = await prisma.companyProfile.findUnique({
+      where: { userId: requestUser.id },
+      include: { companySubscription: true },
+    });
+    const subscription = company?.companySubscription;
+    if (!subscription || subscription.status !== "ACTIVE" || subscription.expiresAt <= new Date()) {
+      throw new AppError(402, "An active company subscription is required.");
+    }
   }
 
   return cert;

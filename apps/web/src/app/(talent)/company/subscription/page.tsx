@@ -43,10 +43,6 @@ function CompanySubscriptionContent() {
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchStatus();
-  }, []);
-
   const fetchStatus = async () => {
     setLoadingStatus(true);
     setStatusError(null);
@@ -59,6 +55,10 @@ function CompanySubscriptionContent() {
       setLoadingStatus(false);
     }
   };
+
+  useEffect(() => {
+    fetchStatus();
+  }, []);
 
   const handleSubscribe = async (plan: "MONTHLY" | "YEARLY") => {
     setCheckoutLoading(plan);

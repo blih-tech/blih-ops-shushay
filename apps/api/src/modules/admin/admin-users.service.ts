@@ -1,10 +1,11 @@
 import { Prisma, Role } from "@prisma/client";
-import crypto from "crypto";
 import prisma from "../../config/prisma";
 import { AppError } from "../../middleware/errorHandler";
 import { env } from "../../config/env";
 import { logger } from "../../utils/logger";
 import { sendAdminInviteEmail, sendPasswordResetEmail } from "../../services/email.service";
+import { invalidateCachedUser } from "../../middleware/auth";
+import { createResetToken } from "../auth/auth.tokens";
 
 export async function getAdminUsers(params: {
   page?: number;
@@ -277,7 +278,7 @@ export async function createAdmin(
   }
 
   // Create the admin account with no password — they'll set it via the invite link
-  const resetToken = crypto.randomBytes(32).toString("hex");
+  const { token: resetToken, digest: resetTokenDigest } = createResetToken();
   const resetExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
   const user = await prisma.user.create({
@@ -285,7 +286,7 @@ export async function createAdmin(
       email: normalizedEmail,
       role: Role.ADMIN,
       emailVerified: true, // No email verification step needed for invited admins
-      resetToken,
+      resetToken: resetTokenDigest,
       resetExpires,
     },
     select: {
@@ -300,25 +301,25 @@ export async function createAdmin(
   // Send the invite email
   const setPasswordLink = `${env.authUrl}/reset-password?token=${resetToken}`;
   await sendAdminInviteEmail(normalizedEmail, setPasswordLink, invitedByEmail);
-  logger.info(`[ADMIN CREATED] Admin invite for ${normalizedEmail} | Link: ${setPasswordLink}`);
+  logger.info(`[ADMIN CREATED] Admin invite sent for ${normalizedEmail}`);
 
-  return { ...user, inviteLink: setPasswordLink };
+  return user;
 }
 
 /**
  * Resends an invite or password reset link to a user.
- * Generates a fresh 24h reset token, logs the link to console, and sends the email.
+ * Generates a fresh 24h reset token and sends it without logging the secret.
  */
 export async function resendInvite(userId: string, requestedByEmail: string = "Admin") {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError(404, "User not found.");
 
-  const resetToken = crypto.randomBytes(32).toString("hex");
+  const { token: resetToken, digest: resetTokenDigest } = createResetToken();
   const resetExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
   await prisma.user.update({
     where: { id: userId },
-    data: { resetToken, resetExpires },
+    data: { resetToken: resetTokenDigest, resetExpires },
   });
 
   const setPasswordLink = `${env.authUrl}/reset-password?token=${resetToken}`;
@@ -329,13 +330,12 @@ export async function resendInvite(userId: string, requestedByEmail: string = "A
     await sendPasswordResetEmail(user.email, setPasswordLink);
   }
 
-  logger.info(`[INVITE RESENT] Set-password link for ${user.email} (${user.role}) → ${setPasswordLink}`);
+  logger.info(`[INVITE RESENT] Set-password email sent for ${user.email} (${user.role})`);
 
   return {
     success: true,
     email: user.email,
     role: user.role,
-    inviteLink: setPasswordLink,
   };
 }
 
@@ -367,6 +367,8 @@ export async function toggleUserActive(userId: string, isActive: boolean) {
       updatedAt: true,
     },
   });
+
+  await invalidateCachedUser(userId);
 
   return updatedUser;
 }
@@ -405,6 +407,8 @@ export async function updateUserRole(userId: string, newRole: Role) {
       updatedAt: true,
     },
   });
+
+  await invalidateCachedUser(userId);
 
   return updatedUser;
 }

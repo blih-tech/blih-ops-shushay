@@ -19,6 +19,7 @@ export function useEditCourse(courseId: string) {
   const [editingMeta, setEditingMeta] = useState(false);
   const [metaTitle, setMetaTitle] = useState("");
   const [metaDesc, setMetaDesc] = useState("");
+  const [metaPrice, setMetaPrice] = useState("");
   const [metaSaving, setMetaSaving] = useState(false);
   const [metaError, setMetaError] = useState<string | null>(null);
   const [publishLoading, setPublishLoading] = useState(false);
@@ -38,6 +39,7 @@ export function useEditCourse(courseId: string) {
       setCourse(data);
       setMetaTitle(data.title);
       setMetaDesc(data.description);
+      setMetaPrice(String(data.price));
       setLessons((data.lessons ?? []) as Lesson[]);
     } catch (e: unknown) {
       setLoadError(getErrorMessage(e) ?? "Failed to load");
@@ -57,10 +59,11 @@ export function useEditCourse(courseId: string) {
       const updated = await updateCourse(courseId, {
         title: metaTitle.trim(),
         description: metaDesc.trim(),
+        price: Number(metaPrice),
       });
       setCourse((c) =>
         c
-          ? { ...c, title: updated.title, description: updated.description }
+          ? { ...c, title: updated.title, description: updated.description, price: updated.price }
           : c,
       );
       setEditingMeta(false);
@@ -161,6 +164,8 @@ export function useEditCourse(courseId: string) {
     setMetaTitle,
     metaDesc,
     setMetaDesc,
+    metaPrice,
+    setMetaPrice,
     metaSaving,
     metaError,
     setMetaError,

@@ -47,22 +47,15 @@ function wrapHtml(title: string, body: string): string {
 
 /**
  * Sends an email verification link to a newly registered user.
- * Falls back to console in dev when RESEND_API_KEY is not set.
+ * Records only non-sensitive delivery metadata when email is not configured.
  */
 export async function sendVerificationEmail(
   email: string,
   verificationLink: string,
 ): Promise<{ success: boolean; error?: string }> {
-  console.log(`\n======================================================`);
-  console.log(`🔑 [VERIFICATION LINK] ${email}:`);
-  console.log(`${verificationLink}`);
-  console.log(`======================================================\n`);
-
   const resend = getResend();
   if (!resend) {
-    logger.debug(
-      `[EMAIL DEV] Verification Email → ${email} | Link: ${verificationLink}`,
-    );
+    logger.debug(`[EMAIL DEV] Verification email suppressed for ${email}`);
     return { success: true };
   }
 
@@ -96,7 +89,7 @@ export async function sendVerificationEmail(
 
 /**
  * Sends an admin invite email with a link for the new admin to set their password.
- * Falls back to console in dev when RESEND_API_KEY is not set.
+ * Records only non-sensitive delivery metadata when email is not configured.
  */
 export async function sendAdminInviteEmail(
   email: string,
@@ -105,9 +98,7 @@ export async function sendAdminInviteEmail(
 ): Promise<{ success: boolean; error?: string }> {
   const resend = getResend();
   if (!resend) {
-    logger.debug(
-      `[EMAIL DEV] Admin Invite Email → ${email} | Link: ${setPasswordLink}`,
-    );
+    logger.debug(`[EMAIL DEV] Admin invite email suppressed for ${email}`);
     return { success: true };
   }
 
@@ -142,22 +133,15 @@ export async function sendAdminInviteEmail(
 
 /**
  * Sends a password reset link.
- * Falls back to console in dev when RESEND_API_KEY is not set.
+ * Never writes password-reset tokens or links to application logs.
  */
 export async function sendPasswordResetEmail(
   email: string,
   resetLink: string,
 ): Promise<{ success: boolean; error?: string }> {
-  console.log(`\n======================================================`);
-  console.log(`🔑 [PASSWORD RESET LINK] ${email}:`);
-  console.log(`${resetLink}`);
-  console.log(`======================================================\n`);
-
   const resend = getResend();
   if (!resend) {
-    logger.debug(
-      `[EMAIL DEV] Password Reset Email → ${email} | Link: ${resetLink}`,
-    );
+    logger.debug(`[EMAIL DEV] Password reset email suppressed for ${email}`);
     return { success: true };
   }
 

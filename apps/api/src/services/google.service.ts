@@ -13,6 +13,7 @@
  */
 
 import https from "https";
+import crypto from "crypto";
 import { env } from "../config/env";
 
 export interface GoogleTokenResponse {
@@ -39,13 +40,22 @@ export interface OAuthState {
   returnTo?: string;
   /** CSRF nonce */
   nonce: string;
+  expiresAt: number;
 }
 
 /**
  * Encode state into a URL-safe base64 string.
  */
-export function encodeState(state: OAuthState): string {
-  return Buffer.from(JSON.stringify(state)).toString("base64url");
+export function encodeState(state: Omit<OAuthState, "expiresAt"> & { expiresAt?: number }): string {
+  const payload = Buffer.from(JSON.stringify({
+    ...state,
+    expiresAt: state.expiresAt ?? Date.now() + 10 * 60 * 1000,
+  })).toString("base64url");
+  const signature = crypto
+    .createHmac("sha256", env.jwtSecret)
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${signature}`;
 }
 
 /**
@@ -54,10 +64,20 @@ export function encodeState(state: OAuthState): string {
  */
 export function decodeState(encoded: string): OAuthState {
   try {
+    const [payload, signature] = encoded.split(".");
+    if (!payload || !signature) throw new Error("Malformed state");
+    const expected = crypto
+      .createHmac("sha256", env.jwtSecret)
+      .update(payload)
+      .digest();
+    const supplied = Buffer.from(signature, "base64url");
+    if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
+      throw new Error("Invalid state signature");
+    }
     const parsed = JSON.parse(
-      Buffer.from(encoded, "base64url").toString("utf-8"),
+      Buffer.from(payload, "base64url").toString("utf-8"),
     ) as OAuthState;
-    if (!parsed.role || !parsed.nonce) {
+    if (!parsed.role || !parsed.nonce || !parsed.expiresAt || parsed.expiresAt < Date.now()) {
       throw new Error("Missing required state fields");
     }
     return parsed;

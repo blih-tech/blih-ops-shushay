@@ -29,6 +29,10 @@ interface LearnPlayerSurfaceProps {
   assignmentFile: File | null;
   setAssignmentFile: (file: File | null) => void;
   assignmentSubmitted: boolean;
+  assignmentReview?: {
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    feedback?: string | null;
+  };
   assignmentError: string | null;
   onSubmitAssignment: () => void;
   isSubmittingAssignment: boolean;
@@ -59,6 +63,7 @@ export function LearnPlayerSurface({
   assignmentFile,
   setAssignmentFile,
   assignmentSubmitted,
+  assignmentReview,
   assignmentError,
   onSubmitAssignment,
   isSubmittingAssignment,
@@ -186,6 +191,7 @@ export function LearnPlayerSurface({
             assignmentFile={assignmentFile}
             setAssignmentFile={setAssignmentFile}
             assignmentSubmitted={assignmentSubmitted}
+            assignmentReview={assignmentReview}
             assignmentError={assignmentError}
             onSubmitAssignment={onSubmitAssignment}
             isSubmittingAssignment={isSubmittingAssignment}

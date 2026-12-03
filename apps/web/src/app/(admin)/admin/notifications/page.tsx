@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { Bell, Eye } from "lucide-react";
+import { Bell, Eye, Plus } from "lucide-react";
 import { Alert, Badge, UniversalSearch, Pagination, Select } from "@blih/ui";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AdminTable } from "@/components/admin/AdminTable";
@@ -88,6 +88,9 @@ function AdminNotificationsContent() {
             Platform notification log — all system and user notifications.
           </p>
         </div>
+        <Link href="/admin/notifications/new">
+          <Button variant="primary" leftIcon={<Plus className="h-4 w-4" />}>Send Notification</Button>
+        </Link>
       </div>
 
       {error && (

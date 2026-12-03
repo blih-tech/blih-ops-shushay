@@ -47,6 +47,7 @@ export interface Course {
   id: string;
   title: string;
   description: string;
+  price: number;
   status?: CourseStatus;
   createdAt: string;
   updatedAt: string;
@@ -70,6 +71,7 @@ export interface PublicCourse {
   id: string;
   title: string;
   description: string;
+  price: number;
   createdAt: string;
   updatedAt: string;
   lessons: PublicLesson[];
@@ -79,6 +81,7 @@ export interface PublicCourseListItem {
   id: string;
   title: string;
   description: string;
+  price: number;
   createdAt: string;
   updatedAt: string;
   _count: { lessons: number };

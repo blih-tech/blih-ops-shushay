@@ -58,6 +58,7 @@ router.get(
 router.get(
   "/:talentId",
   requireRole([Role.COMPANY, Role.ADMIN]),
+  requireActiveSubscription,
   getTalentProfileById,
 );
 

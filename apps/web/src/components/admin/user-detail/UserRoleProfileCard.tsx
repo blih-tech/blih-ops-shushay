@@ -61,7 +61,7 @@ export function UserRoleProfileCard({ user }: UserRoleProfileCardProps) {
                 Bio Summary
               </div>
               <div className="p-3.5 rounded-xl bg-[#F9F8FC] border border-[#EBE5F0] text-sm text-[#4A4453] leading-relaxed italic">
-                "{tp.bio}"
+                &ldquo;{tp.bio}&rdquo;
               </div>
             </div>
           )}

@@ -150,6 +150,7 @@ export default function PublicCourseDetailPage() {
         <CourseDetailSidebar
           courseId={courseId}
           courseTitle={course.title}
+          price={course.price}
           hasAccess={hasAccess}
           isAuthenticated={!!user}
           isCompleted={isCompleted}

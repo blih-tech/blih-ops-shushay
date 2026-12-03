@@ -58,29 +58,15 @@ export function buildUrl(path: string): string {
   return `${baseUrl}${normalizedPath.startsWith("/") ? "" : "/"}${normalizedPath}`;
 }
 
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const value = `; ${document.cookie}`;
-  const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop()?.split(";").shift() || null;
-  return null;
-}
-
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
   const url = buildUrl(path);
-  const token = getCookie("token");
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
-
-  if (token && !headers["Authorization"] && !headers["authorization"]) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
 
   const res = await fetch(url, {
     ...options,
@@ -108,15 +94,9 @@ export async function apiFetchFormData<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const url = buildUrl(path);
-  const token = getCookie("token");
-
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
-
-  if (token && !headers["Authorization"] && !headers["authorization"]) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
 
   const res = await fetch(url, {
     ...options,

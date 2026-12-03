@@ -13,6 +13,18 @@ import {
   exchangeCodeForTokens,
   fetchGoogleUserProfile,
 } from "../../services/google.service";
+import {
+  clearOAuthNonceCookie,
+  setOAuthNonceCookie,
+  setSessionCookies,
+} from "./auth.cookies";
+
+function matchesOAuthNonce(cookieNonce: unknown, expectedNonce: string): boolean {
+  if (typeof cookieNonce !== "string") return false;
+  const supplied = Buffer.from(cookieNonce);
+  const expected = Buffer.from(expectedNonce);
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
 
 /**
  * GET /auth/google
@@ -53,7 +65,9 @@ export function initiateGoogleAuth(
       role: role as "TALENT" | "COMPANY",
       returnTo,
       nonce,
+      expiresAt: Date.now() + 10 * 60 * 1000,
     });
+    setOAuthNonceCookie(res, nonce);
     const url = buildGoogleAuthUrl(state);
 
     res.redirect(url);
@@ -79,7 +93,6 @@ export async function handleGoogleCallback(
 ) {
   const APP_URL = env.appUrl;
   const TALENT_URL = env.talentWebUrl;
-  const AUTH_URL = env.authUrl;
 
   const errorRedirect = (message: string) =>
     res.redirect(`${APP_URL}/login?error=${encodeURIComponent(message)}`);
@@ -113,6 +126,10 @@ export async function handleGoogleCallback(
     } catch {
       return errorRedirect("Invalid OAuth state. Please try again.");
     }
+    if (!matchesOAuthNonce(req.cookies.oauth_nonce, oauthState.nonce)) {
+      return errorRedirect("OAuth session expired. Please try again.");
+    }
+    clearOAuthNonceCookie(res);
 
     // ── 3. Exchange code for tokens ───────────────────────────────────────────
     let tokens;
@@ -136,8 +153,9 @@ export async function handleGoogleCallback(
       );
     }
 
-    const { sub: googleId, email, name } = googleProfile;
-    const normalizedEmail = email.trim().toLowerCase();
+    if (!googleProfile.email_verified) {
+      return errorRedirect("Your Google email address must be verified.");
+    }
 
     // ── 5. Find or create the user ────────────────────────────────────────────
     const user = await findOrCreateGoogleUser(googleProfile, oauthState.role);
@@ -150,33 +168,16 @@ export async function handleGoogleCallback(
       { expiresIn: "7d" },
     );
 
-    const isProd = env.nodeEnv === "production";
-    const sameSiteOption = isProd ? "none" : "lax";
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProd,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: sameSiteOption,
-      path: "/",
-    });
-
-    res.cookie("blih_role", user.role, {
-      httpOnly: false,
-      secure: isProd,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: sameSiteOption,
-      path: "/",
-    });
+    if (user.isActive === false) {
+      return errorRedirect("Your account has been deactivated. Please contact support.");
+    }
+    setSessionCookies(res, token, user.role);
 
     // ── 7. Determine the post-auth destination for returnTo ──────────────────
     const postAuthDest = getPostAuthPath(user, oauthState.returnTo);
 
-    // ── 8. Redirect to /auth/callback on the frontend with token + returnTo ───
-    const callbackParams = new URLSearchParams({
-      token,
-      role: user.role,
-    });
+    // ── 8. Redirect without exposing the token in browser history or logs ─────
+    const callbackParams = new URLSearchParams();
     if (postAuthDest) callbackParams.set("returnTo", postAuthDest);
 
     res.redirect(`${TALENT_URL}/auth/callback?${callbackParams.toString()}`);
@@ -277,11 +278,17 @@ function getPostAuthPath(user: any, returnTo?: string): string {
 
   try {
     // Accept both absolute URLs and relative paths
-    const path = returnTo.startsWith("http")
-      ? new URL(returnTo).pathname
-      : returnTo.startsWith("/")
-      ? returnTo
-      : `/${returnTo}`;
+    let path: string;
+    if (returnTo.startsWith("http")) {
+      const parsedReturnTo = new URL(returnTo);
+      const allowedOrigins = new Set(
+        [env.appUrl, env.talentWebUrl, env.authUrl].map((url) => new URL(url).origin),
+      );
+      if (!allowedOrigins.has(parsedReturnTo.origin)) return defaultPath;
+      path = parsedReturnTo.pathname;
+    } else {
+      path = returnTo.startsWith("/") ? returnTo : `/${returnTo}`;
+    }
 
     const isTalentOnly =
       path === "/profile" ||

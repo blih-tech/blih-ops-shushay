@@ -17,10 +17,6 @@ export function PricingSettings() {
     PRICE_SUBSCRIPTION_YEARLY: "10000",
   });
 
-  useEffect(() => {
-    load();
-  }, []);
-
   const load = async () => {
     try {
       const data = await apiFetch<any>("/admin/settings/pricing");
@@ -35,6 +31,10 @@ export function PricingSettings() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    load();
+  }, []);
 
   const handleSave = async () => {
     setSaving(true);

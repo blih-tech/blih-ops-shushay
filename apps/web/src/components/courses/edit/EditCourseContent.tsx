@@ -27,6 +27,8 @@ export function EditCourseContent({ courseId }: EditCourseContentProps) {
     setMetaTitle,
     metaDesc,
     setMetaDesc,
+    metaPrice,
+    setMetaPrice,
     metaSaving,
     metaError,
     setMetaError,
@@ -245,6 +247,14 @@ export function EditCourseContent({ courseId }: EditCourseContentProps) {
                     maxLength={2000}
                     placeholder="Course description..."
                   />
+                  <Input
+                    label="Course Price (ETB)"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={metaPrice}
+                    onChange={(e) => setMetaPrice(e.target.value)}
+                  />
                   <div className="flex justify-end gap-2 pt-1">
                     <Button
                       size="sm"
@@ -282,6 +292,7 @@ export function EditCourseContent({ courseId }: EditCourseContentProps) {
               onEditClick={() => {
                 setMetaTitle(course.title);
                 setMetaDesc(course.description);
+                setMetaPrice(String(course.price));
                 setEditingMeta(!editingMeta);
               }}
             />

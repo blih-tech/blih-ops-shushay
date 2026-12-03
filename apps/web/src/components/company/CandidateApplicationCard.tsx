@@ -241,7 +241,7 @@ export function CandidateApplicationCard({
             <span>Candidate Statement</span>
           </div>
           <p className="text-sm text-[#352D3D] leading-relaxed font-sans whitespace-pre-line">
-            "{initialApp.coverLetter}"
+            &ldquo;{initialApp.coverLetter}&rdquo;
           </p>
         </div>
       )}

@@ -39,6 +39,13 @@ describe("Certificates Service", () => {
 
       const cert = await checkAndGenerateCertificate("user-1", "course-1");
       expect(cert).toBeNull();
+      expect(prisma.lessonProgress.count).toHaveBeenCalledWith({
+        where: {
+          userId: "user-1",
+          lessonId: { in: ["l1", "l2"] },
+          completed: true,
+        },
+      });
       expect(prisma.certificate.create).not.toHaveBeenCalled();
     });
 

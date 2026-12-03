@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Alert, Spinner } from "@blih/ui";
+import { Alert, Button, Spinner } from "@blih/ui";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { fetchAdminPaymentById } from "@/lib/adminApi";
+import { fetchAdminPaymentById, reconcileAdminPayment } from "@/lib/adminApi";
 import { getErrorMessage } from "@blih/api-client";
+import type { AdminPaymentDetail } from "@/types/admin";
 
 import { PaymentDetailHeader } from "@/components/admin/payment-detail/PaymentDetailHeader";
 import { PaymentDetailStats } from "@/components/admin/payment-detail/PaymentDetailStats";
@@ -17,9 +18,10 @@ function AdminPaymentDetailContent() {
   const params = useParams();
   const paymentId = params.paymentId as string;
 
-  const [payment, setPayment] = useState<any>(null);
+  const [payment, setPayment] = useState<AdminPaymentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reconciling, setReconciling] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -64,6 +66,17 @@ function AdminPaymentDetailContent() {
     <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Hero Header */}
       <PaymentDetailHeader payment={payment} />
+      {payment.status !== "SUCCESSFUL" && (
+        <div className="flex justify-end">
+          <Button variant="primary" isLoading={reconciling} onClick={async () => {
+            setReconciling(true); setError(null);
+            try { await reconcileAdminPayment(paymentId); setPayment(await fetchAdminPaymentById(paymentId)); }
+            catch (err) { setError(getErrorMessage(err)); }
+            finally { setReconciling(false); }
+          }}>Reconcile with Chapa</Button>
+        </div>
+      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {/* 4 Metric Cards */}
       <PaymentDetailStats payment={payment} />

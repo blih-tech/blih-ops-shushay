@@ -5,3 +5,4 @@ export * from "./admin-payments.service";
 export * from "./admin-certificates.service";
 export * from "./admin-notifications.service";
 export * from "./admin-profiles.service";
+export * from "./admin-assignments.service";

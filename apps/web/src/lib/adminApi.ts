@@ -267,3 +267,35 @@ export async function fetchAdminCertificateById(certId: string): Promise<AdminCe
 export async function fetchAdminNotificationById(id: string): Promise<AdminNotificationDetail> {
   return apiFetch<AdminNotificationDetail>(`/admin/notifications/${id}`);
 }
+
+export function reconcileAdminPayment(paymentId: string) {
+  return apiFetch(`/admin/payments/${paymentId}/reconcile`, { method: "POST" });
+}
+
+export function updateAdminSubscription(subId: string, action: "ACTIVATE" | "EXTEND" | "CANCEL", days?: number) {
+  return apiFetch<AdminSubscriptionDetail>(`/admin/subscriptions/${subId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ action, days }),
+  });
+}
+
+export function createAdminNotification(data: {
+  title: string; message: string; type?: string;
+  audience: "ALL" | "TALENT" | "COMPANY" | "ADMIN" | "USER"; userId?: string;
+}) {
+  return apiFetch<{ sent: number }>("/admin/notifications", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function fetchAdminAssignments(params?: { page?: number; limit?: number; search?: string; status?: string }) {
+  return apiFetch<import("@/types/admin").AdminAssignmentListResponse>(`/admin/assignments${buildQueryString(params ?? {})}`);
+}
+
+export function fetchAdminAssignment(id: string) {
+  return apiFetch<import("@/types/admin").AdminAssignmentSubmission>(`/admin/assignments/${id}`);
+}
+
+export function reviewAdminAssignment(id: string, status: "APPROVED" | "REJECTED", feedback?: string) {
+  return apiFetch<import("@/types/admin").AdminAssignmentSubmission>(`/admin/assignments/${id}/review`, {
+    method: "PATCH", body: JSON.stringify({ status, feedback }),
+  });
+}

@@ -25,9 +25,11 @@ function NewCourseContent() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("1000");
   const [errors, setErrors] = useState<{
     title?: string;
     description?: string;
+    price?: string;
   }>({});
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ function NewCourseContent() {
     if (!description.trim()) e.description = "Description is required";
     else if (description.trim().length > 2000)
       e.description = "Description must be at most 2000 characters";
+    if (!price || Number(price) <= 0) e.price = "Price must be greater than zero";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -53,6 +56,7 @@ function NewCourseContent() {
       const course = await createCourse({
         title: title.trim(),
         description: description.trim(),
+        price: Number(price),
       });
       router.push("/admin/courses/" + course.id + "/edit");
     } catch (err: unknown) {
@@ -123,6 +127,17 @@ function NewCourseContent() {
               maxLength={2000}
               error={errors.description}
               placeholder="Describe what candidates will learn, key frameworks, and skills verified upon completion..."
+            />
+            <Input
+              id="course-price"
+              label="Course Price (ETB)"
+              type="number"
+              min="1"
+              step="0.01"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              error={errors.price}
+              placeholder="1000"
             />
 
             <div className="flex justify-end gap-3 pt-2">

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronRight, Sparkles, Loader2, Trophy } from "lucide-react";
 import AuthGuard from "@/components/auth/AuthGuard";
 import { Button, Alert } from "@blih/ui";
-import { fetchProtectedCourse } from "@/lib/courses";
+import { fetchProtectedCourse, fetchPublicCourse } from "@/lib/courses";
 import {
   initializeCoursePayment,
   getCourseProgress,
@@ -50,8 +50,14 @@ function LearnContent({ courseId }: { courseId: string }) {
   const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
   const [assignmentSubmitted, setAssignmentSubmitted] = useState(false);
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
+  const [assignmentReviews, setAssignmentReviews] = useState<
+    Record<string, { status: "PENDING" | "APPROVED" | "REJECTED"; feedback?: string | null }>
+  >({});
 
-  const lessonsList: PublicLesson[] = course?.lessons || [];
+  const lessonsList: PublicLesson[] = useMemo(
+    () => course?.lessons ?? [],
+    [course],
+  );
   const steps: CourseStep[] = useMemo(
     () => buildCourseSteps(lessonsList),
     [lessonsList],
@@ -70,6 +76,18 @@ function LearnContent({ courseId }: { courseId: string }) {
           }
           if (progressData?.lessonPositions) {
             setLessonPositions(progressData.lessonPositions);
+          }
+          if (progressData?.assignmentSubmissions) {
+            setAssignmentReviews(
+              Object.fromEntries(
+                progressData.assignmentSubmissions.map(
+                  (submission: { assignmentId: string; status: "PENDING" | "APPROVED" | "REJECTED"; feedback?: string | null }) => [
+                    submission.assignmentId,
+                    { status: submission.status, feedback: submission.feedback },
+                  ],
+                ),
+              ),
+            );
           }
         })
         .catch(console.error);
@@ -97,9 +115,14 @@ function LearnContent({ courseId }: { courseId: string }) {
         setCourse(publicCourse);
         refreshProgress(publicCourse.lessons);
       })
-      .catch((err) => {
+      .catch(async (err) => {
         if (err.status === 403 || getErrorMessage(err)?.includes("payment")) {
           setAccessDenied(true);
+          try {
+            setCourse((await fetchPublicCourse(courseId)) as unknown as PublicCourse);
+          } catch {
+            // The protected request already provides the actionable access error.
+          }
         }
       })
       .finally(() => setLoading(false));
@@ -113,10 +136,17 @@ function LearnContent({ courseId }: { courseId: string }) {
     setQuizScore(null);
     setAssignmentContent("");
     setAssignmentFile(null);
-    setAssignmentSubmitted(false);
-    setAssignmentError(null);
+    const review = activeStep?.lesson.assignment
+      ? assignmentReviews[activeStep.lesson.assignment.id]
+      : undefined;
+    setAssignmentSubmitted(review?.status === "PENDING" || review?.status === "APPROVED");
+    setAssignmentError(
+      review?.status === "REJECTED"
+        ? review.feedback || "Your submission needs revision. Update it and submit again."
+        : null,
+    );
     setCompletionError(null);
-  }, [activeStepIndex]);
+  }, [activeStepIndex, activeStep, assignmentReviews]);
 
   const handleUnlockClick = async () => {
     try {
@@ -142,6 +172,9 @@ function LearnContent({ courseId }: { courseId: string }) {
   }
 
   if (accessDenied) {
+    const formattedPrice = new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 2,
+    }).format(course?.price ?? 1000);
     return (
       <div className="min-h-screen bg-[#FDFBFD] flex flex-col justify-center items-center px-4 py-12">
         <div className="w-full max-w-lg text-center">
@@ -156,9 +189,8 @@ function LearnContent({ courseId }: { courseId: string }) {
               <p className="text-[#6E6678] text-sm leading-relaxed">
                 Full lesson content, video streams, downloadable resources, and
                 quizzes are protected. Make a one-time{" "}
-                <strong className="text-[#17131F]">1,000 ETB</strong> payment
-                via Chapa to permanently unlock all current and future Blih
-                Skills courses.
+                <strong className="text-[#17131F]">{formattedPrice} ETB</strong>{" "}
+                payment via Chapa to unlock this course permanently.
               </p>
             </div>
 
@@ -176,7 +208,7 @@ function LearnContent({ courseId }: { courseId: string }) {
                 onClick={handleUnlockClick}
                 isLoading={initiatingPayment}
               >
-                <span>Unlock All Courses (1,000 ETB)</span>
+                <span>Unlock This Course ({formattedPrice} ETB)</span>
                 <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
 
@@ -272,9 +304,10 @@ function LearnContent({ courseId }: { courseId: string }) {
         assignmentFile || undefined,
       );
       setAssignmentSubmitted(true);
-      if (!completedLessons.includes(activeStep.lessonIndex)) {
-        setCompletedLessons((prev) => [...prev, activeStep.lessonIndex]);
-      }
+      setAssignmentReviews((previous) => ({
+        ...previous,
+        [activeStep.lesson.assignment!.id]: { status: "PENDING" },
+      }));
     } catch (e: unknown) {
       setAssignmentError(getErrorMessage(e) || "Failed to submit assignment");
     } finally {
@@ -352,6 +385,11 @@ function LearnContent({ courseId }: { courseId: string }) {
           assignmentFile={assignmentFile}
           setAssignmentFile={setAssignmentFile}
           assignmentSubmitted={assignmentSubmitted}
+          assignmentReview={
+            activeStep?.lesson.assignment
+              ? assignmentReviews[activeStep.lesson.assignment.id]
+              : undefined
+          }
           assignmentError={assignmentError}
           onSubmitAssignment={handleAssignmentSubmit}
           isSubmittingAssignment={isSubmittingAssignment}

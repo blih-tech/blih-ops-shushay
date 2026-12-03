@@ -3,6 +3,12 @@
 
 /* ─── blihops-web Design Tokens ─────────────────────────────────────────── */
 :root {
+  /* Deterministic system stacks keep production builds independent of an
+     external font download while retaining the intended typographic roles. */
+  --font-inter: "Segoe UI", Arial, sans-serif;
+  --font-source-serif: Georgia, "Times New Roman", serif;
+  --font-jetbrains: "Cascadia Code", Consolas, monospace;
+
   /* Surfaces */
   --bg: 255 255 255;
   --paper: 255 255 255;

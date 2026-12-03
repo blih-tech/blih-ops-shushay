@@ -10,6 +10,7 @@ jest.mock("../config/prisma", () => ({
     findUnique: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    upsert: jest.fn(),
   },
 }));
 
@@ -63,7 +64,7 @@ describe("Company Service", () => {
         companyName: "Acme Global",
         website: "https://acme.example.com",
       };
-      (prisma.companyProfile.update as jest.Mock).mockResolvedValue(updatedProfile);
+      (prisma.companyProfile.upsert as jest.Mock).mockResolvedValue(updatedProfile);
 
       const res = await updateProfile("user-1", {
         companyName: "Acme Global",
@@ -73,12 +74,19 @@ describe("Company Service", () => {
       expect(res).toEqual(updatedProfile);
     });
 
-    it("throws 404 if profile does not exist", async () => {
-      (prisma.companyProfile.findUnique as jest.Mock).mockResolvedValue(null);
+    it("creates the company profile when it does not exist yet", async () => {
+      const created = { id: "comp-new", userId: "user-new", companyName: "Test" };
+      (prisma.companyProfile.upsert as jest.Mock).mockResolvedValue(created);
 
       await expect(
-        updateProfile("non-existent", { companyName: "Test" }),
-      ).rejects.toThrow("Company profile not found");
+        updateProfile("user-new", { companyName: "Test" }),
+      ).resolves.toEqual(created);
+      expect(prisma.companyProfile.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: "user-new" },
+          create: expect.objectContaining({ userId: "user-new", companyName: "Test" }),
+        }),
+      );
     });
   });
 

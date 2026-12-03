@@ -1,6 +1,7 @@
 import prisma from "../../config/prisma";
 import { AppError } from "../../middleware/errorHandler";
 import { Prisma, PaymentStatus, PaymentType, SubscriptionStatus } from "@prisma/client";
+import { verifyAndCompletePayment } from "../payments/payment.service";
 
 export async function getAdminPayments(params: {
   page?: number;
@@ -155,4 +156,38 @@ export async function getAdminSubscriptionById(subId: string) {
   });
   if (!subscription) throw new AppError(404, "Subscription not found.");
   return subscription;
+}
+
+export async function reconcileAdminPayment(paymentId: string) {
+  const payment = await prisma.paymentTransaction.findUnique({ where: { id: paymentId } });
+  if (!payment) throw new AppError(404, "Payment transaction not found.");
+  return verifyAndCompletePayment(payment.txRef);
+}
+
+export async function updateAdminSubscription(
+  subId: string,
+  input: { action: "ACTIVATE" | "EXTEND" | "CANCEL"; days?: number },
+) {
+  const subscription = await prisma.companySubscription.findUnique({ where: { id: subId } });
+  if (!subscription) throw new AppError(404, "Subscription not found.");
+  const days = input.days ?? 30;
+  if ((input.action === "ACTIVATE" || input.action === "EXTEND") && (days < 1 || days > 3660)) {
+    throw new AppError(400, "days must be between 1 and 3660.");
+  }
+  const now = new Date();
+  const expiresAt = input.action === "CANCEL"
+    ? now
+    : new Date((input.action === "EXTEND" && subscription.expiresAt > now ? subscription.expiresAt : now).getTime() + days * 86400000);
+  const status = input.action === "CANCEL" ? SubscriptionStatus.EXPIRED : SubscriptionStatus.ACTIVE;
+  await prisma.$transaction(async (tx) => {
+    await tx.companySubscription.update({
+      where: { id: subId },
+      data: { status, expiresAt },
+    });
+    await tx.companyProfile.update({
+      where: { id: subscription.companyProfileId },
+      data: { subscriptionActive: status === SubscriptionStatus.ACTIVE, subscriptionExpiresAt: expiresAt },
+    });
+  });
+  return getAdminSubscriptionById(subId);
 }

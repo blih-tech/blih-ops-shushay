@@ -80,6 +80,13 @@ function buildState(role: "TALENT" | "COMPANY" = "TALENT", returnTo?: string) {
   });
 }
 
+function callbackRequest(code: string, state: string) {
+  return request(app)
+    .get(`/api/v1/auth/google/callback?code=${code}&state=${state}`)
+    .set("Cookie", ["oauth_nonce=test-nonce-12345"])
+    .redirects(0);
+}
+
 // ─── Setup & Cleanup ───────────────────────────────────────────────────────────
 
 beforeEach(() => {
@@ -106,6 +113,9 @@ describe("GET /api/v1/auth/google", () => {
     if (res.status === 302) {
       expect(res.headers.location).toContain("accounts.google.com");
       expect(res.headers.location).toContain("state=");
+      expect(res.headers["set-cookie"]).toEqual(
+        expect.arrayContaining([expect.stringContaining("oauth_nonce=")]),
+      );
     }
   });
 
@@ -152,9 +162,7 @@ describe("GET /api/v1/auth/google/callback", () => {
   it("should redirect to login with error when token exchange fails", async () => {
     mockTokensFail();
 
-    const res = await request(app)
-      .get(`/api/v1/auth/google/callback?code=badcode&state=${buildState()}`)
-      .redirects(0);
+    const res = await callbackRequest("badcode", buildState());
 
     expect(res.status).toBe(302);
     expect(res.headers.location).toContain("error=");
@@ -168,11 +176,7 @@ describe("GET /api/v1/auth/google/callback", () => {
       sub: "google-new-uid",
     });
 
-    const res = await request(app)
-      .get(
-        `/api/v1/auth/google/callback?code=validcode&state=${buildState("TALENT")}`,
-      )
-      .redirects(0);
+    const res = await callbackRequest("validcode", buildState("TALENT"));
 
     expect(res.status).toBe(302);
     const setCookie = res.headers["set-cookie"] as unknown as
@@ -180,6 +184,8 @@ describe("GET /api/v1/auth/google/callback", () => {
       | undefined;
     expect(setCookie).toBeDefined();
     expect(setCookie!.some((c) => c.startsWith("token="))).toBe(true);
+    expect(setCookie!.find((c) => c.startsWith("token="))).toContain("HttpOnly");
+    expect(res.headers.location).not.toContain("token=");
 
     const user = await prisma.user.findUnique({
       where: { email: "testgoogle.new@example.com" },
@@ -202,14 +208,10 @@ describe("GET /api/v1/auth/google/callback", () => {
       name: "Acme Corp",
     });
 
-    const res = await request(app)
-      .get(
-        `/api/v1/auth/google/callback?code=validcode&state=${buildState("COMPANY")}`,
-      )
-      .redirects(0);
+    const res = await callbackRequest("validcode", buildState("COMPANY"));
 
     expect(res.status).toBe(302);
-    expect(res.headers.location).toContain("/company");
+    expect(res.headers.location).toContain("returnTo=%2Fcompany");
 
     const user = await prisma.user.findUnique({
       where: { email: "testgoogle.company@example.com" },
@@ -236,11 +238,7 @@ describe("GET /api/v1/auth/google/callback", () => {
       sub: "google-link-uid",
     });
 
-    const res = await request(app)
-      .get(
-        `/api/v1/auth/google/callback?code=validcode&state=${buildState("TALENT")}`,
-      )
-      .redirects(0);
+    const res = await callbackRequest("validcode", buildState("TALENT"));
 
     expect(res.status).toBe(302);
 
@@ -269,14 +267,10 @@ describe("GET /api/v1/auth/google/callback", () => {
       sub: "google-returning-uid",
     });
 
-    const res = await request(app)
-      .get(
-        `/api/v1/auth/google/callback?code=validcode&state=${buildState("COMPANY")}`,
-      )
-      .redirects(0);
+    const res = await callbackRequest("validcode", buildState("COMPANY"));
 
     expect(res.status).toBe(302);
-    expect(res.headers.location).toContain("/company");
+    expect(res.headers.location).toContain("returnTo=%2Fcompany");
 
     const count = await prisma.user.count({
       where: { email: "testgoogle.returning@example.com" },
@@ -293,14 +287,10 @@ describe("GET /api/v1/auth/google/callback", () => {
       sub: "google-talent-dest",
     });
 
-    const res = await request(app)
-      .get(
-        `/api/v1/auth/google/callback?code=validcode&state=${buildState("TALENT")}`,
-      )
-      .redirects(0);
+    const res = await callbackRequest("validcode", buildState("TALENT"));
 
     expect(res.status).toBe(302);
-    expect(res.headers.location).toContain("/profile");
+    expect(res.headers.location).toContain("returnTo=%2Fprofile");
   });
 
   it("should respect a valid returnTo URL in state", async () => {
@@ -313,12 +303,10 @@ describe("GET /api/v1/auth/google/callback", () => {
     const returnTo = "http://localhost:3000/profile/preview";
     const state = buildState("TALENT", returnTo);
 
-    const res = await request(app)
-      .get(`/api/v1/auth/google/callback?code=validcode&state=${state}`)
-      .redirects(0);
+    const res = await callbackRequest("validcode", state);
 
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe(returnTo);
+    expect(res.headers.location).toContain("/auth/callback?returnTo=%2Fprofile%2Fpreview");
   });
 
   it("should reject a cross-origin returnTo URL and fallback to /profile", async () => {
@@ -331,12 +319,10 @@ describe("GET /api/v1/auth/google/callback", () => {
     const maliciousReturnTo = "https://evil.example.com/steal";
     const state = buildState("TALENT", maliciousReturnTo);
 
-    const res = await request(app)
-      .get(`/api/v1/auth/google/callback?code=validcode&state=${state}`)
-      .redirects(0);
+    const res = await callbackRequest("validcode", state);
 
     expect(res.status).toBe(302);
     expect(res.headers.location).not.toContain("evil.example.com");
-    expect(res.headers.location).toContain("/profile");
+    expect(res.headers.location).toContain("returnTo=%2Fprofile");
   });
 });

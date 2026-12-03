@@ -56,10 +56,6 @@ function CompanyProfileContent({ companyId }: { companyId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchCompany();
-  }, [companyId]);
-
   const fetchCompany = async () => {
     setLoading(true);
     setError(null);
@@ -72,6 +68,10 @@ function CompanyProfileContent({ companyId }: { companyId: string }) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchCompany();
+  }, [companyId]);
 
   if (loading) {
     return (

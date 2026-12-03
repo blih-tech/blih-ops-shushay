@@ -57,6 +57,8 @@ export const env = {
   },
   /** Redis connection URL. Optional — if absent, auth cache uses in-process LRU. */
   redisUrl: optional("REDIS_URL"),
+  /** Shared parent domain used by the API to issue first-party session cookies. */
+  cookieDomain: optional("COOKIE_DOMAIN"),
   /**
    * When set to "true" in development, newly registered users are automatically
    * marked as email-verified (skips email confirmation flow).

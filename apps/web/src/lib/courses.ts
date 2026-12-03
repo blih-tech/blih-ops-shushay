@@ -39,13 +39,14 @@ export function fetchAdminCourse(id: string): Promise<Course> {
 export function createCourse(data: {
   title: string;
   description: string;
+  price: number;
 }): Promise<Course> {
   return apiFetch<Course>(BASE, { method: "POST", body: JSON.stringify(data) });
 }
 
 export function updateCourse(
   id: string,
-  data: { title?: string; description?: string },
+  data: { title?: string; description?: string; price?: number },
 ): Promise<Course> {
   return apiFetch<Course>(`${BASE}/${id}`, {
     method: "PATCH",

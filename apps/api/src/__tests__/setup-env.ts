@@ -1,0 +1,10 @@
+process.env.NODE_ENV = "test";
+process.env.DATABASE_URL ??= "postgresql://test:test@localhost:5432/blih_test?schema=public";
+process.env.JWT_SECRET ??= "test-jwt-secret-that-is-long-enough-for-tests";
+process.env.CLOUDINARY_CLOUD_NAME ??= "test-cloud";
+process.env.CLOUDINARY_API_KEY ??= "test-key";
+process.env.CLOUDINARY_API_SECRET ??= "test-secret";
+process.env.CORS_ORIGINS ??= "http://localhost:3000";
+process.env.GOOGLE_CLIENT_ID ??= "test-google-client-id";
+process.env.GOOGLE_CLIENT_SECRET ??= "test-google-client-secret";
+process.env.GOOGLE_CALLBACK_URL ??= "http://localhost:4000/api/v1/auth/google/callback";

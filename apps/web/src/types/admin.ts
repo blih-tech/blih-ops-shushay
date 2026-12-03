@@ -497,3 +497,24 @@ export type AdminSubscriptionDetail = AdminSubscription;
 export type AdminCertificateDetail = AdminCertificate;
 export type AdminNotificationDetail = AdminNotification;
 
+export interface AdminAssignmentSubmission {
+  id: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  content: string | null;
+  fileUrl: string | null;
+  feedback: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  user: { email: string; talentProfile: { fullName: string | null } | null };
+  assignment: { title: string; lesson: { title: string; course: { title: string } } };
+  reviewedBy: { email: string } | null;
+}
+
+export interface AdminAssignmentListResponse {
+  submissions: AdminAssignmentSubmission[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+

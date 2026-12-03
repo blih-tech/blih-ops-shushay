@@ -39,6 +39,9 @@ jest.mock("../config/prisma", () => ({
   notification: {
     create: jest.fn(),
   },
+  systemSetting: {
+    findUnique: jest.fn().mockResolvedValue(null),
+  },
 }));
 
 describe("Phase 10 System Hardening & Security Matrix", () => {
@@ -76,6 +79,15 @@ describe("Phase 10 System Hardening & Security Matrix", () => {
             email: "compA@company.com",
             role: Role.COMPANY,
             emailVerified: true,
+          };
+        }
+        if (where.id === "user-suspended") {
+          return {
+            id: "user-suspended",
+            email: "suspended@blih.com",
+            role: Role.TALENT,
+            emailVerified: true,
+            isActive: false,
           };
         }
         return null;
@@ -129,6 +141,18 @@ describe("Phase 10 System Hardening & Security Matrix", () => {
         .send({ title: "New Admin Course" });
 
       expect(res.status).toBe(403);
+    });
+
+    it("rejects a valid JWT immediately when the account is suspended", async () => {
+      const res = await request(app)
+        .get("/api/v1/applications/mine")
+        .set(
+          "Cookie",
+          userCookie(Role.TALENT, "user-suspended", "suspended@blih.com"),
+        );
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.message).toMatch(/deactivated/i);
     });
   });
 

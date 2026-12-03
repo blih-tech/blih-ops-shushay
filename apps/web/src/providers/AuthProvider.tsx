@@ -12,7 +12,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   logout: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<User | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,8 +28,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiFetch<{ user: User }>("/auth/me");
       setUser(data.user);
+      return data.user;
     } catch (err) {
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -43,11 +45,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLogoutError(null);
     try {
       await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
-
-      if (typeof document !== "undefined") {
-        document.cookie = "token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-        document.cookie = "blih_role=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-      }
 
       setUser(null);
       setIsLogoutModalOpen(false);

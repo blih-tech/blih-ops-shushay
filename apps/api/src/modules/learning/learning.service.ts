@@ -62,11 +62,13 @@ export async function markLessonComplete(userId: string, lessonId: string, userR
     },
     update: {
       completed: true,
+      completedAt: new Date(),
     },
     create: {
       userId,
       lessonId,
       completed: true,
+      completedAt: new Date(),
     },
   });
 
@@ -103,13 +105,19 @@ export async function saveLessonPosition(
     },
     update: {
       lastPosition: data.lastPosition,
-      ...(data.completed !== undefined ? { completed: data.completed } : {}),
+      ...(data.completed !== undefined
+        ? {
+            completed: data.completed,
+            completedAt: data.completed ? new Date() : null,
+          }
+        : {}),
     },
     create: {
       userId,
       lessonId: data.lessonId,
       lastPosition: data.lastPosition,
       completed: data.completed ?? false,
+      completedAt: data.completed ? new Date() : null,
     },
   });
 
@@ -166,10 +174,14 @@ export async function submitQuiz(userId: string, data: SubmitQuizInput, userRole
           lessonId: quiz.lessonId,
         },
       },
-      update: {},
+      update: {
+        completed: true,
+        completedAt: new Date(),
+      },
       create: {
         userId,
         lessonId: quiz.lessonId,
+        completed: true,
       },
     });
 
@@ -204,6 +216,19 @@ export async function submitAssignment(
     throw new AppError(400, "Must provide content or a file");
   }
 
+  const existingSubmission = await prisma.assignmentSubmission.findUnique({
+    where: {
+      userId_assignmentId: {
+        userId,
+        assignmentId: data.assignmentId,
+      },
+    },
+    select: { status: true },
+  });
+  if (existingSubmission?.status === "APPROVED") {
+    throw new AppError(409, "An approved assignment cannot be resubmitted.");
+  }
+
   const submission = await prisma.assignmentSubmission.upsert({
     where: {
       userId_assignmentId: {
@@ -215,6 +240,10 @@ export async function submitAssignment(
       content: data.content,
       fileUrl: fileInfo?.fileUrl,
       filePublicId: fileInfo?.filePublicId,
+      status: "PENDING",
+      feedback: null,
+      reviewedAt: null,
+      reviewedById: null,
     },
     create: {
       userId,
@@ -222,10 +251,11 @@ export async function submitAssignment(
       content: data.content,
       fileUrl: fileInfo?.fileUrl,
       filePublicId: fileInfo?.filePublicId,
+      status: "PENDING",
     },
   });
 
-  // Mark lesson as complete upon submission
+  // Submission alone is not completion; an administrator must approve it.
   await prisma.lessonProgress.upsert({
     where: {
       userId_lessonId: {
@@ -233,16 +263,16 @@ export async function submitAssignment(
         lessonId: assignment.lessonId,
       },
     },
-    update: {},
+    update: {
+      completed: false,
+      completedAt: null,
+    },
     create: {
       userId,
       lessonId: assignment.lessonId,
+      completed: false,
+      completedAt: null,
     },
-  });
-
-  // Automatically check if course is completed and generate certificate (non-blocking)
-  enqueuePdfGeneration(userId, assignment.lesson.courseId).catch((err) => {
-    logger.error("[LearningService] Non-blocking PDF generation error:", err);
   });
 
   return submission;
@@ -253,7 +283,7 @@ export async function getCourseProgress(userId: string, courseId: string) {
     where: { id: courseId },
     include: {
       lessons: {
-        select: { id: true },
+        select: { id: true, assignment: { select: { id: true } } },
       },
     },
   });
@@ -273,6 +303,7 @@ export async function getCourseProgress(userId: string, courseId: string) {
       isCompleted: false,
       progressPercentage: 0,
       completedLessonIds: [],
+      assignmentSubmissions: [],
     };
   }
 
@@ -283,6 +314,20 @@ export async function getCourseProgress(userId: string, courseId: string) {
     },
     select: { lessonId: true, lastPosition: true, completed: true },
   });
+  const assignmentIds = course.lessons
+    .map((lesson) => lesson.assignment?.id)
+    .filter((id): id is string => Boolean(id));
+  const assignmentSubmissions = assignmentIds.length
+    ? await prisma.assignmentSubmission.findMany({
+        where: { userId, assignmentId: { in: assignmentIds } },
+        select: {
+          assignmentId: true,
+          status: true,
+          feedback: true,
+          updatedAt: true,
+        },
+      })
+    : [];
 
   const completed = allProgress.filter((p) => p.completed);
   const completedCount = completed.length;
@@ -320,5 +365,6 @@ export async function getCourseProgress(userId: string, courseId: string) {
     progressPercentage: Math.round((completedCount / totalLessons) * 100),
     completedLessonIds: completed.map((c: { lessonId: string }) => c.lessonId),
     lessonPositions,
+    assignmentSubmissions,
   };
 }

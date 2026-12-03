@@ -234,7 +234,7 @@ function ApplicationsContent() {
 
                 {app.coverLetter && (
                   <p className="text-xs text-[#6E6678] bg-[#F8FAFD] border border-[#E6EAF3] p-3 rounded-xl font-sans italic">
-                    "{app.coverLetter}"
+                    &ldquo;{app.coverLetter}&rdquo;
                   </p>
                 )}
 

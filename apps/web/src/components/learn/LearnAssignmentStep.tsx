@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, AlertCircle, Loader2, Code, UploadCloud, FileCheck } from "lucide-react";
+import { AlertCircle, Loader2, Code, UploadCloud, FileCheck } from "lucide-react";
 import { Button, Badge, Textarea } from "@blih/ui";
 import type { PublicLesson } from "@/types/course";
 
@@ -12,6 +12,10 @@ interface LearnAssignmentStepProps {
   assignmentFile: File | null;
   setAssignmentFile: (file: File | null) => void;
   assignmentSubmitted: boolean;
+  assignmentReview?: {
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    feedback?: string | null;
+  };
   assignmentError: string | null;
   onSubmitAssignment: () => void;
   isSubmittingAssignment: boolean;
@@ -24,6 +28,7 @@ export function LearnAssignmentStep({
   assignmentFile,
   setAssignmentFile,
   assignmentSubmitted,
+  assignmentReview,
   assignmentError,
   onSubmitAssignment,
   isSubmittingAssignment,
@@ -61,10 +66,14 @@ export function LearnAssignmentStep({
           </div>
           <div className="space-y-1">
             <h4 className="font-display text-2xl font-extrabold text-[#00A859]">
-              Assignment Successfully Submitted!
+              {assignmentReview?.status === "APPROVED"
+                ? "Assignment Approved"
+                : "Assignment Submitted for Review"}
             </h4>
             <p className="font-sans text-sm text-[#6E6678] max-w-md mx-auto">
-              Your submission has been verified and recorded. This practical step requirement is marked complete.
+              {assignmentReview?.status === "APPROVED"
+                ? assignmentReview.feedback || "Your work has been approved and this lesson is complete."
+                : "An administrator will review your work. This lesson is completed only after approval; feedback will appear in your notifications."}
             </p>
           </div>
         </div>

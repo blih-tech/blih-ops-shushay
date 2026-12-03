@@ -4,7 +4,7 @@ import {
   submitAssignment,
   getCourseProgress,
 } from "../modules/learning/learning.service";
-import { checkAndGenerateCertificate } from "../modules/certificates/certificate.service";
+import { enqueuePdfGeneration } from "../services/queue.service";
 import prisma from "../config/prisma";
 
 // Mock Prisma and certificate service
@@ -18,7 +18,7 @@ jest.mock("../config/prisma", () => ({
   quiz: { findUnique: jest.fn() },
   quizAttempt: { create: jest.fn() },
   assignment: { findUnique: jest.fn() },
-  assignmentSubmission: { upsert: jest.fn() },
+  assignmentSubmission: { findUnique: jest.fn(), findMany: jest.fn(), upsert: jest.fn() },
   course: { findUnique: jest.fn() },
   courseEnrollment: { findUnique: jest.fn() },
   certificate: {
@@ -30,16 +30,17 @@ jest.mock("../config/prisma", () => ({
   notification: { create: jest.fn() },
 }));
 
-jest.mock("../modules/certificates/certificate.service", () => ({
-  checkAndGenerateCertificate: jest.fn().mockResolvedValue(null),
+jest.mock("../services/queue.service", () => ({
+  enqueuePdfGeneration: jest.fn().mockResolvedValue(null),
 }));
 
 describe("Learning Service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (checkAndGenerateCertificate as jest.Mock).mockResolvedValue(null);
+    (enqueuePdfGeneration as jest.Mock).mockResolvedValue(null);
     ((prisma as any).courseEnrollment?.findUnique as jest.Mock)?.mockResolvedValue({ id: "enrollment-1" });
     ((prisma as any).certificate?.findFirst as jest.Mock)?.mockResolvedValue(null);
+    (prisma.assignmentSubmission.findMany as jest.Mock).mockResolvedValue([]);
   });
 
   // ─── markLessonComplete ──────────────────────────────────────────────────────
@@ -67,7 +68,7 @@ describe("Learning Service", () => {
           },
         }),
       );
-      expect(checkAndGenerateCertificate).toHaveBeenCalledWith(
+      expect(enqueuePdfGeneration).toHaveBeenCalledWith(
         "user-1",
         "course-1",
       );
@@ -139,7 +140,7 @@ describe("Learning Service", () => {
       expect(attempt.score).toBe(100);
       expect(attempt.passed).toBe(true);
       expect(prisma.lessonProgress.upsert).toHaveBeenCalled();
-      expect(checkAndGenerateCertificate).toHaveBeenCalledWith(
+      expect(enqueuePdfGeneration).toHaveBeenCalledWith(
         "user-1",
         "course-1",
       );
@@ -215,7 +216,7 @@ describe("Learning Service", () => {
       lesson: { courseId: "course-1" },
     };
 
-    it("saves submission with text content and marks lesson complete", async () => {
+    it("saves submission with text content pending review without completing the lesson", async () => {
       (prisma.assignment.findUnique as jest.Mock).mockResolvedValue(
         mockAssignment,
       );
@@ -231,11 +232,13 @@ describe("Learning Service", () => {
       });
 
       expect(submission.id).toBe("sub-1");
-      expect(prisma.lessonProgress.upsert).toHaveBeenCalled();
-      expect(checkAndGenerateCertificate).toHaveBeenCalledWith(
-        "user-1",
-        "course-1",
+      expect(prisma.lessonProgress.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: expect.objectContaining({ completed: false, completedAt: null }),
+          create: expect.objectContaining({ completed: false }),
+        }),
       );
+      expect(enqueuePdfGeneration).not.toHaveBeenCalled();
     });
 
     it("saves submission with file info", async () => {
@@ -276,6 +279,18 @@ describe("Learning Service", () => {
       await expect(
         submitAssignment("user-1", { assignmentId: "bad-id", content: "text" }),
       ).rejects.toThrow("Assignment not found");
+    });
+
+    it("prevents resubmitting an approved assignment", async () => {
+      (prisma.assignment.findUnique as jest.Mock).mockResolvedValue(mockAssignment);
+      (prisma.assignmentSubmission.findUnique as jest.Mock).mockResolvedValue({
+        status: "APPROVED",
+      });
+
+      await expect(
+        submitAssignment("user-1", { assignmentId: "assign-1", content: "replacement" }),
+      ).rejects.toThrow("approved assignment cannot be resubmitted");
+      expect(prisma.assignmentSubmission.upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -331,7 +346,7 @@ describe("Learning Service", () => {
       expect(progress.totalLessons).toBe(2);
       expect(progress.progressPercentage).toBe(100);
       expect(progress.isCompleted).toBe(true);
-      expect(checkAndGenerateCertificate).toHaveBeenCalledWith(
+      expect(enqueuePdfGeneration).toHaveBeenCalledWith(
         "user-1",
         "course-1",
       );

@@ -11,32 +11,19 @@ function CallbackHandler() {
   const { refresh } = useAuth();
 
   useEffect(() => {
-    const token = searchParams.get("token");
-    const role = searchParams.get("role");
     const returnTo = searchParams.get("returnTo") || "/";
-
-    if (token) {
-      const isProd = window.location.protocol === "https:";
-      const secureFlag = isProd ? "; Secure; SameSite=None" : "; SameSite=Lax";
-      const maxAge = 7 * 24 * 60 * 60; // 7 days
-
-      document.cookie = `token=${token}; path=/; max-age=${maxAge}${secureFlag}`;
-      if (role) {
-        document.cookie = `blih_role=${role}; path=/; max-age=${maxAge}${secureFlag}`;
+    refresh().then((authenticatedUser) => {
+      if (!authenticatedUser) {
+        router.replace("/login?error=Google%20sign-in%20session%20could%20not%20be%20established.");
+        return;
       }
-
-      refresh().then(() => {
-        // Redirect to intended page or home
-        try {
-          const parsed = new URL(returnTo, window.location.origin);
-          router.replace(parsed.pathname + parsed.search + parsed.hash);
-        } catch {
-          router.replace(returnTo.startsWith("/") ? returnTo : "/");
-        }
-      });
-    } else {
-      router.replace("/login");
-    }
+      try {
+        const parsed = new URL(returnTo, window.location.origin);
+        router.replace(parsed.pathname + parsed.search + parsed.hash);
+      } catch {
+        router.replace(returnTo.startsWith("/") ? returnTo : "/");
+      }
+    });
   }, [searchParams, router, refresh]);
 
   return (

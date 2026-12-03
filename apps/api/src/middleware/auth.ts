@@ -15,6 +15,7 @@ interface CachedUserData {
   email: string;
   role: Role;
   emailVerified: boolean;
+  isActive: boolean;
 }
 
 // ─── In-process LRU (fallback when Redis is unavailable) ─────────────────────
@@ -112,6 +113,9 @@ export async function requireAuth(
     // Check cache first to avoid DB hit on every request
     const cached = await getCachedUser(decoded.userId);
     if (cached) {
+      if (cached.isActive === false) {
+        return next(new AppError(403, "Your account has been deactivated."));
+      }
       if (cached.role !== decoded.role) {
         await invalidateCachedUser(decoded.userId);
       } else {
@@ -127,11 +131,15 @@ export async function requireAuth(
         email: true,
         role: true,
         emailVerified: true,
+        isActive: true,
       },
     });
 
     if (!user) {
       return next(new AppError(401, "User not found"));
+    }
+    if (user.isActive === false) {
+      return next(new AppError(403, "Your account has been deactivated."));
     }
 
     await setCachedUser(user.id, user);

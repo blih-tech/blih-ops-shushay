@@ -34,6 +34,7 @@ model User {
   lessonProgress       LessonProgress[]
   quizAttempts         QuizAttempt[]
   assignmentSubmissions AssignmentSubmission[]
+  reviewedAssignmentSubmissions AssignmentSubmission[] @relation("AssignmentReviewer")
   certificates          Certificate[]
 
   @@map("users")
@@ -395,8 +396,8 @@ model LessonProgress {
   lessonId     String
   lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   lastPosition Float    @default(0)
-  completed    Boolean  @default(true)
-  completedAt  DateTime @default(now())
+  completed    Boolean  @default(false)
+  completedAt  DateTime?
   updatedAt    DateTime @updatedAt
 
   @@unique([userId, lessonId])
@@ -427,11 +428,24 @@ model AssignmentSubmission {
   content      String?
   fileUrl      String?
   filePublicId String?
+  status       AssignmentSubmissionStatus @default(PENDING)
+  feedback     String?
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewedBy   User? @relation("AssignmentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
   @@unique([userId, assignmentId])
+  @@index([status, createdAt])
+  @@index([reviewedById])
   @@map("assignment_submissions")
+}
+
+enum AssignmentSubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 // ─── Certificate Domain ───────────────────────────────────────────────────────

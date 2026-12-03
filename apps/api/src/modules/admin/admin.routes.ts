@@ -31,6 +31,12 @@ import {
   deleteCertificate,
   getNotifications,
   getNotificationById,
+  getAssignments,
+  getAssignmentById,
+  reviewAssignment,
+  reconcilePayment,
+  updateSubscription,
+  createNotification,
 } from "./admin.controller";
 
 const router = Router();
@@ -73,10 +79,12 @@ router.get("/applications/:appId", getApplicationById);
 // ─── Payments ─────────────────────────────────────────────────────────────────
 router.get("/payments", getPayments);
 router.get("/payments/:paymentId", getPaymentById);
+router.post("/payments/:paymentId/reconcile", reconcilePayment);
 
 // ─── Subscriptions ────────────────────────────────────────────────────────────
 router.get("/subscriptions", getSubscriptions);
 router.get("/subscriptions/:subId", getSubscriptionById);
+router.patch("/subscriptions/:subId", updateSubscription);
 
 // ─── Certificates ─────────────────────────────────────────────────────────────
 router.get("/certificates", getCertificates);
@@ -85,6 +93,12 @@ router.delete("/certificates/:certId", deleteCertificate);
 
 // ─── Notifications ────────────────────────────────────────────────────────────
 router.get("/notifications", getNotifications);
+router.post("/notifications", createNotification);
 router.get("/notifications/:id", getNotificationById);
+
+// ─── Assignment review ───────────────────────────────────────────────────────
+router.get("/assignments", getAssignments);
+router.get("/assignments/:id", getAssignmentById);
+router.patch("/assignments/:id/review", reviewAssignment);
 
 export default router;

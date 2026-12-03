@@ -8,6 +8,7 @@ import { Button, Badge, Alert } from "@blih/ui";
 interface CourseDetailSidebarProps {
   courseId: string;
   courseTitle: string;
+  price: number;
   hasAccess: boolean;
   isAuthenticated?: boolean;
   isCompleted?: boolean;
@@ -20,6 +21,7 @@ interface CourseDetailSidebarProps {
 export function CourseDetailSidebar({
   courseId,
   courseTitle,
+  price,
   hasAccess,
   isAuthenticated = false,
   isCompleted = false,
@@ -29,6 +31,7 @@ export function CourseDetailSidebar({
   onUnlockClick,
 }: CourseDetailSidebarProps) {
   const isInProgress = progressPercentage > 0 && !isCompleted;
+  const formattedPrice = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(price);
 
   return (
     <div className="lg:col-span-4 space-y-6 sticky top-24">
@@ -65,7 +68,7 @@ export function CourseDetailSidebar({
             </span>
             <div className="flex items-baseline gap-2">
               <span className="font-display text-3xl font-bold text-[#17131F]">
-                1,000 ETB
+                {formattedPrice} ETB
               </span>
               <span className="font-mono text-xs text-[#6E6678]">
                 · This course only
@@ -118,8 +121,8 @@ export function CourseDetailSidebar({
               }
             >
               {isAuthenticated
-                ? "Unlock This Course (1,000 ETB)"
-                : "Sign In to Unlock (1,000 ETB)"}
+                ? `Unlock This Course (${formattedPrice} ETB)`
+                : `Sign In to Unlock (${formattedPrice} ETB)`}
             </Button>
           )}
 

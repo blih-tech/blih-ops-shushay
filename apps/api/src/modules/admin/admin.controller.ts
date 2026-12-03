@@ -405,3 +405,80 @@ export async function getPaymentById(req: Request, res: Response, next: NextFunc
     next(err);
   }
 }
+
+export async function getAssignments(req: Request, res: Response, next: NextFunction) {
+  try {
+    const page = qs(req, "page");
+    const limit = qs(req, "limit");
+    res.json(await adminService.getAdminAssignments({
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
+      search: qs(req, "search"),
+      status: qs(req, "status"),
+    }));
+  } catch (err) { next(err); }
+}
+
+export async function getAssignmentById(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json(await adminService.getAdminAssignment(String(req.params.id)));
+  } catch (err) { next(err); }
+}
+
+export async function reviewAssignment(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { status, feedback } = req.body as { status?: "APPROVED" | "REJECTED"; feedback?: string };
+    if (status !== "APPROVED" && status !== "REJECTED") {
+      res.status(400).json({ error: { message: "status must be APPROVED or REJECTED" } });
+      return;
+    }
+    if (feedback !== undefined && typeof feedback !== "string") {
+      res.status(400).json({ error: { message: "feedback must be text" } });
+      return;
+    }
+    res.json(await adminService.reviewAdminAssignment(String(req.params.id), req.user!.id, status, feedback));
+  } catch (err) { next(err); }
+}
+
+export async function reconcilePayment(req: Request, res: Response, next: NextFunction) {
+  try { res.json(await adminService.reconcileAdminPayment(String(req.params.paymentId))); }
+  catch (err) { next(err); }
+}
+
+export async function updateSubscription(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { action, days } = req.body as { action?: "ACTIVATE" | "EXTEND" | "CANCEL"; days?: number };
+    if (!action || !["ACTIVATE", "EXTEND", "CANCEL"].includes(action)) {
+      res.status(400).json({ error: { message: "action must be ACTIVATE, EXTEND, or CANCEL" } });
+      return;
+    }
+    if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3660)) {
+      res.status(400).json({ error: { message: "days must be an integer between 1 and 3660" } });
+      return;
+    }
+    res.json(await adminService.updateAdminSubscription(String(req.params.subId), { action, days }));
+  } catch (err) { next(err); }
+}
+
+export async function createNotification(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { title, message, type, audience, userId } = req.body as {
+      title?: string; message?: string; type?: string;
+      audience?: "ALL" | "TALENT" | "COMPANY" | "ADMIN" | "USER"; userId?: string;
+    };
+    const allowedAudiences = ["ALL", "TALENT", "COMPANY", "ADMIN", "USER"];
+    if (typeof title !== "string" || typeof message !== "string" || !audience) {
+      res.status(400).json({ error: { message: "title, message, and audience are required" } });
+      return;
+    }
+    if (!allowedAudiences.includes(audience)) {
+      res.status(400).json({ error: { message: "Invalid notification audience" } });
+      return;
+    }
+    if (userId !== undefined && typeof userId !== "string") {
+      res.status(400).json({ error: { message: "userId must be text" } });
+      return;
+    }
+    res.status(201).json(await adminService.createAdminNotification({ title, message, type, audience, userId }));
+  } catch (err) { next(err); }
+}
