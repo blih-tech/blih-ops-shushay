@@ -2,10 +2,11 @@
 set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/opt/blih-platform}"
-BACKUP_DIR="${BACKUP_DIR:-$APP_DIR/backups}"
+PLATFORM_ROOT="${PLATFORM_ROOT:-/opt/blih-platform}"
+BACKUP_DIR="${BACKUP_DIR:-$PLATFORM_ROOT/backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 COMPOSE_FILE="$APP_DIR/docker-compose.vps.yml"
-LOCK_FILE="$APP_DIR/.backup.lock"
+LOCK_FILE="$PLATFORM_ROOT/.backup.lock"
 
 cd "$APP_DIR"
 install -d -m 0700 "$BACKUP_DIR"
@@ -16,7 +17,8 @@ timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 work_dir="$(mktemp -d "$BACKUP_DIR/.backup-$timestamp-XXXX")"
 trap 'rm -rf -- "$work_dir"' EXIT
 
-database_url="$(node -e 'require("dotenv").config({path:".env"}); process.stdout.write(process.env.DATABASE_URL || "")')"
+database_url="$(docker compose -f "$COMPOSE_FILE" exec -T api \
+  node -e 'process.stdout.write(process.env.DATABASE_URL || "")')"
 if [[ -z "$database_url" ]]; then
   echo "DATABASE_URL is missing from $APP_DIR/.env" >&2
   exit 1

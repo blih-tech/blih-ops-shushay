@@ -2,7 +2,8 @@
 set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/opt/blih-platform}"
-LOG_DIR="$APP_DIR/logs"
+PLATFORM_ROOT="${PLATFORM_ROOT:-/opt/blih-platform}"
+LOG_DIR="$PLATFORM_ROOT/logs"
 MARKER_BEGIN="# BEGIN BLIH PLATFORM MAINTENANCE"
 MARKER_END="# END BLIH PLATFORM MAINTENANCE"
 
@@ -18,7 +19,7 @@ trap 'rm -f -- "$tmp"' EXIT
     !skip { print }
   '
   echo "$MARKER_BEGIN"
-  echo "15 2 * * * APP_DIR=$APP_DIR $APP_DIR/scripts/backup-vps.sh >> $LOG_DIR/backup.log 2>&1"
+  echo "15 2 * * * APP_DIR=$APP_DIR PLATFORM_ROOT=$PLATFORM_ROOT $APP_DIR/scripts/backup-vps.sh >> $LOG_DIR/backup.log 2>&1"
   echo "15 3 * * 0 APP_DIR=$APP_DIR KEEP_RELEASES=3 $APP_DIR/scripts/cleanup-vps-images.sh >> $LOG_DIR/image-cleanup.log 2>&1"
   echo "$MARKER_END"
 } > "$tmp"
