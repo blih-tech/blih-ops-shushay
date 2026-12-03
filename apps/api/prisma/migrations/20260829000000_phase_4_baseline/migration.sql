@@ -3,10 +3,20 @@
 -- through Phases 0–4. It is marked as applied without re-running.
 
 -- CreateEnum
-CREATE TYPE "public"."PaymentStatus" AS ENUM ('PENDING', 'SUCCESSFUL', 'FAILED', 'CANCELLED');
+DO $$
+BEGIN
+    CREATE TYPE "public"."PaymentStatus" AS ENUM ('PENDING', 'SUCCESSFUL', 'FAILED', 'CANCELLED');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- CreateEnum
-CREATE TYPE "public"."PaymentType" AS ENUM ('SKILLS_ACCESS', 'COMPANY_SUBSCRIPTION');
+DO $$
+BEGIN
+    CREATE TYPE "public"."PaymentType" AS ENUM ('SKILLS_ACCESS', 'COMPANY_SUBSCRIPTION');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AlterTable: users - add googleId
 ALTER TABLE "public"."users" ADD COLUMN IF NOT EXISTS "googleId" TEXT;
