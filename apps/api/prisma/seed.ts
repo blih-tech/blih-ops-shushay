@@ -13,82 +13,151 @@ const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
+function requiredProductionSeedValue(
+  key: "SEED_ADMIN_PASSWORD" | "SEED_DEMO_PASSWORD",
+  developmentDefault: string,
+): string {
+  const value = process.env[key];
+  if (value) return value;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(`${key} must be set when seeding production.`);
+  }
+  return developmentDefault;
+}
+
 async function main() {
   console.log("🌱 Seeding database...");
 
-  const defaultPasswordHash = await bcrypt.hash("Password123!", 10);
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? "admin@blihops.com")
+    .trim()
+    .toLowerCase();
+  const companyEmail = "company.demo@blihops.com";
+  const adminPasswordHash = await bcrypt.hash(
+    requiredProductionSeedValue("SEED_ADMIN_PASSWORD", "AdminPassword123!"),
+    12,
+  );
+  const demoPasswordHash = await bcrypt.hash(
+    requiredProductionSeedValue("SEED_DEMO_PASSWORD", "DemoPassword123!"),
+    12,
+  );
 
   // 1. Seed Admin User
   const admin = await prisma.user.upsert({
-    where: { email: "admin@blih.com" },
+    where: { email: adminEmail },
     update: {
-      passwordHash: defaultPasswordHash,
+      passwordHash: adminPasswordHash,
       role: "ADMIN",
       emailVerified: true,
+      isActive: true,
+      verificationToken: null,
+      resetToken: null,
+      resetExpires: null,
     },
     create: {
-      email: "admin@blih.com",
-      passwordHash: defaultPasswordHash,
+      email: adminEmail,
+      passwordHash: adminPasswordHash,
       role: "ADMIN",
       emailVerified: true,
+      isActive: true,
     },
   });
   console.log(`👤 Admin user: ${admin.email}`);
 
-  // 2. Seed Talent User
-  const talent = await prisma.user.upsert({
-    where: { email: "talent@blih.com" },
-    update: {
-      passwordHash: defaultPasswordHash,
-      role: "TALENT",
-      emailVerified: true,
-    },
-    create: {
-      email: "talent@blih.com",
-      passwordHash: defaultPasswordHash,
-      role: "TALENT",
-      emailVerified: true,
-    },
-  });
-  console.log(`👤 Talent user: ${talent.email}`);
-
-  // 2b. Seed Talent Profile
-  await prisma.talentProfile.upsert({
-    where: { userId: talent.id },
-    update: {
-      fullName: "Abebe Bikila",
-      title: "Full Stack Software Engineer",
-      country: "Ethiopia",
-      city: "Addis Ababa",
-      englishLevel: "FLUENT",
-      skills: ["React", "TypeScript", "Node.js", "PostgreSQL", "Python"],
-      bio: "Passionate engineer with 4+ years building scalable web services, design systems, and cloud backend solutions.",
-    },
-    create: {
-      userId: talent.id,
+  // 2. Seed Talent Users & Profiles
+  const talentSeeds = [
+    {
+      email: "talent.mikeal@blihops.com",
       fullName: "Mikeal Tadesse",
       title: "Full Stack Software Engineer",
-      country: "Ethiopia",
       city: "Addis Ababa",
-      englishLevel: "FLUENT",
+      englishLevel: "FLUENT" as const,
       skills: ["React", "TypeScript", "Node.js", "PostgreSQL", "Python"],
-      bio: "Passionate engineer with 4+ years building scalable web services, design systems, and cloud backend solutions.",
+      bio: "Product-minded engineer building scalable web services, design systems, and cloud backend solutions.",
     },
-  });
+    {
+      email: "talent.liya@blihops.com",
+      fullName: "Liya Girma",
+      title: "Product and UI/UX Designer",
+      city: "Addis Ababa",
+      englishLevel: "PROFESSIONAL" as const,
+      skills: ["Figma", "UI/UX", "Design Systems", "Prototyping", "User Research"],
+      bio: "Designer focused on accessible digital products, evidence-based research, and reusable interface systems.",
+    },
+    {
+      email: "talent.nahom@blihops.com",
+      fullName: "Nahom Bekele",
+      title: "Data and Financial Analyst",
+      city: "Bahir Dar",
+      englishLevel: "PROFESSIONAL" as const,
+      skills: ["Python", "SQL", "Power BI", "Financial Modeling", "Data Analysis"],
+      bio: "Analyst translating operational and financial data into clear decisions, forecasts, and reporting systems.",
+    },
+  ];
+
+  for (const talentSeed of talentSeeds) {
+    const talent = await prisma.user.upsert({
+      where: { email: talentSeed.email },
+      update: {
+        passwordHash: demoPasswordHash,
+        role: "TALENT",
+        emailVerified: true,
+        isActive: true,
+        verificationToken: null,
+        resetToken: null,
+        resetExpires: null,
+      },
+      create: {
+        email: talentSeed.email,
+        passwordHash: demoPasswordHash,
+        role: "TALENT",
+        emailVerified: true,
+        isActive: true,
+      },
+    });
+
+    await prisma.talentProfile.upsert({
+      where: { userId: talent.id },
+      update: {
+        fullName: talentSeed.fullName,
+        title: talentSeed.title,
+        country: "Ethiopia",
+        city: talentSeed.city,
+        englishLevel: talentSeed.englishLevel,
+        skills: talentSeed.skills,
+        bio: talentSeed.bio,
+      },
+      create: {
+        userId: talent.id,
+        fullName: talentSeed.fullName,
+        title: talentSeed.title,
+        country: "Ethiopia",
+        city: talentSeed.city,
+        englishLevel: talentSeed.englishLevel,
+        skills: talentSeed.skills,
+        bio: talentSeed.bio,
+      },
+    });
+    console.log(`👤 Talent user: ${talent.email}`);
+  }
 
   // 3. Seed Company User & Profile
   const company = await prisma.user.upsert({
-    where: { email: "company@blih.com" },
+    where: { email: companyEmail },
     update: {
-      passwordHash: defaultPasswordHash,
+      passwordHash: demoPasswordHash,
       role: "COMPANY",
       emailVerified: true,
+      isActive: true,
+      verificationToken: null,
+      resetToken: null,
+      resetExpires: null,
     },
     create: {
-      email: "company@blih.com",
-      passwordHash: defaultPasswordHash,
+      email: companyEmail,
+      passwordHash: demoPasswordHash,
       role: "COMPANY",
       emailVerified: true,
+      isActive: true,
     },
   });
 
@@ -101,7 +170,7 @@ async function main() {
       country: "Ethiopia",
       city: "Addis Ababa",
       contactName: "Sarah Jenkins",
-      contactEmail: "company@blih.com",
+      contactEmail: companyEmail,
       subscriptionActive: true,
     },
     create: {
@@ -112,7 +181,7 @@ async function main() {
       country: "Ethiopia",
       city: "Addis Ababa",
       contactName: "Sarah Jenkins",
-      contactEmail: "company@blih.com",
+      contactEmail: companyEmail,
       subscriptionActive: true,
     },
   });
