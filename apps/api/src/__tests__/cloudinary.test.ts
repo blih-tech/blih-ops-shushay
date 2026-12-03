@@ -261,11 +261,10 @@ describe("Cloudinary Upload & Delete Flow Tests", () => {
 
   describe("Orphan Cleanups (Database Save Failure)", () => {
     it("deletes newly uploaded asset from Cloudinary if database save throws error", async () => {
-      // Mock db save to fail
-      const originalUpdate = prisma.talentProfile.update;
-      prisma.talentProfile.update = jest
-        .fn()
-        .mockRejectedValue(new Error("Fake DB Save Error"));
+      // updateFile persists media through upsert so profiles can be created lazily.
+      const upsertSpy = jest
+        .spyOn(prisma.talentProfile, "upsert")
+        .mockRejectedValueOnce(new Error("Fake DB Save Error"));
 
       mockUploadStream.mockImplementation((options, callback) => {
         callback(null, {
@@ -276,19 +275,20 @@ describe("Cloudinary Upload & Delete Flow Tests", () => {
         return { end: jest.fn(), pipe: jest.fn() };
       });
 
-      const res = await request(app)
-        .post("/api/v1/talents/profile/photo")
-        .set("Cookie", ["token=" + makeToken(Role.TALENT, talentUserId)])
-        .attach("photo", Buffer.from("fake-image-bytes"), "photo.png");
+      try {
+        const res = await request(app)
+          .post("/api/v1/talents/profile/photo")
+          .set("Cookie", ["token=" + makeToken(Role.TALENT, talentUserId)])
+          .attach("photo", Buffer.from("fake-image-bytes"), "photo.png");
 
-      expect(res.status).toBe(500); // DB failure returns 500 error
-      // Verify destroy was called to cleanup the orphan
-      expect(mockDestroy).toHaveBeenCalledWith("blih/talents/photos/orphan", {
-        resource_type: "image",
-      });
-
-      // Restore original prisma method
-      prisma.talentProfile.update = originalUpdate;
+        expect(res.status).toBe(500); // DB failure returns 500 error
+        // Verify destroy was called to cleanup the orphan
+        expect(mockDestroy).toHaveBeenCalledWith("blih/talents/photos/orphan", {
+          resource_type: "image",
+        });
+      } finally {
+        upsertSpy.mockRestore();
+      }
     });
   });
 });
