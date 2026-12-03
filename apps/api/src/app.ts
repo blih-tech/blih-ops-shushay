@@ -50,8 +50,6 @@ app.use((req, res, next) => {
     })(req, res, next);
   }
 });
-import { RedisStore } from "rate-limit-redis";
-
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -76,22 +74,14 @@ app.use(
 
 // ─── Rate Limiting ────────────────────────────────────────────────────────────
 // High global threshold (500 requests per minute) so dev work & rapid requests are never blocked.
-// Uses RedisStore when Redis is connected to share state across multiple containers/replicas.
+// This deployment runs one API process, so the default in-process store is
+// sufficient and avoids coupling every request to Redis availability.
 const globalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 500,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many requests. Please slow down." },
-  ...(redisClient
-    ? {
-        store: new RedisStore({
-          prefix: "rl:global:",
-          // @ts-expect-error ioredis sendCommand signature compatibility
-          sendCommand: (...args: string[]) => redisClient!.call(...args),
-        }),
-      }
-    : {}),
 });
 
 app.use("/api/v1", globalLimiter);
