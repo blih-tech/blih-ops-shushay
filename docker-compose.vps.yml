@@ -18,7 +18,7 @@ services:
     volumes:
       - blih_platform_uploads:/repo/apps/api/uploads
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:${API_HOST_PORT:-4401}/api/v1/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${API_HOST_PORT:-4401}/api/v1/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 8
@@ -47,7 +47,7 @@ services:
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 8
