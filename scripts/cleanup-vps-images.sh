@@ -20,7 +20,11 @@ for repository in blih-platform-api blih-platform-web; do
       echo "Keeping in-use image $repository:$tag ($image_id)"
       continue
     fi
-    docker image rm "$image_id"
+    if [[ "$tag" == "<none>" ]]; then
+      docker image rm "$image_id"
+    else
+      docker image rm "$repository:$tag"
+    fi
   done
 done
 
