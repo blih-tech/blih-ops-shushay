@@ -24,8 +24,8 @@ class SSENotificationManager {
         retryStrategy: (times) => Math.min(1000 * 2 ** times, 30_000),
       });
 
-      this.subscriber.on("connect", () => {
-        logger.info("[SSE] Redis subscriber connected");
+      this.subscriber.on("ready", () => {
+        logger.info("[SSE] Redis subscriber ready");
         this.subscriber?.subscribe(SSE_REDIS_CHANNEL, (err) => {
           if (err) {
             logger.error("[SSE] Failed to subscribe to channel", {
